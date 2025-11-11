@@ -1,0 +1,288 @@
+"""
+Enhanced Temporal Orchestrator Workflow with MCP Integration
+Intelligent routing between MCPUploadWorkflow and MCPAnalyticsWorkflow
+"""
+from temporalio import workflow
+from datetime import timedelta
+from typing import Dict, Any, Optional
+import json
+import re
+
+
+@workflow.defn
+class OrchestratorWorkflow:
+    """
+    Main orchestrator workflow that intelligently routes requests to appropriate MCP workflows
+    
+    Routing Logic:
+    1. File Upload Detection: Routes to MCPUploadWorkflow
+    2. Analytics Query Detection: Routes to MCPAnalyticsWorkflow
+    3. Error Handling: Comprehensive error recovery and fallbacks
+    4. Logging: Detailed workflow execution tracking
+    """
+    
+    def __init__(self):
+        self.upload_indicators = [
+            'file_bytes', 'filename', 'upload', 'csv', 'data file',
+            'import', 'load data', 'file upload'
+        ]
+        
+        self.analytics_keywords = [
+            # Query verbs
+            'show', 'display', 'what', 'how many', 'how much', 'find', 'search',
+            'list', 'get', 'retrieve', 'fetch', 'query', 'select',
+            
+            # Comparison and analysis
+            'compare', 'analyze', 'analyse', 'correlate', 'relationship',
+            'trend', 'pattern', 'insight', 'summary',
+            
+            # Statistical terms  
+            'top', 'bottom', 'highest', 'lowest', 'maximum', 'minimum',
+            'average', 'mean', 'median', 'sum', 'total', 'count',
+            'percentage', 'ratio', 'distribution', 'frequency',
+            
+            # Data operations
+            'group by', 'order by', 'sort', 'filter', 'where',
+            'aggregate', 'pivot', 'join', 'merge',
+            
+            # Visualization terms
+            'chart', 'graph', 'plot', 'visualize', 'dashboard',
+            'report', 'generate'
+        ]
+    
+    @workflow.run
+    async def run(self, user_request: str, request_data: dict) -> dict:
+        """
+        Main orchestrator entry point that routes requests based on content analysis
+        
+        Args:
+            user_request: The natural language request from user
+            request_data: Associated data (file uploads, parameters, etc.)
+            
+        Returns:
+            Dict containing workflow results and routing information
+        """
+        workflow_start_time = workflow.now()
+        workflow.logger.info(f"🎯 Orchestrator Workflow Started")
+        workflow.logger.info(f"   Request: {user_request[:100]}...")
+        workflow.logger.info(f"   Data Keys: {list(request_data.keys())}")
+        
+        try:
+            # Step 1: Validate inputs
+            validation_result = await self._validate_inputs(user_request, request_data)
+            if not validation_result['valid']:
+                return self._create_error_response(
+                    'input_validation_failed', 
+                    validation_result['error'],
+                    workflow_start_time
+                )
+            
+            # Step 2: Classify request type and route accordingly
+            classification = await self._classify_request(user_request, request_data)
+            workflow.logger.info(f"📋 Request classified as: {classification['type']}")
+            workflow.logger.info(f"   Confidence: {classification['confidence']:.2f}")
+            workflow.logger.info(f"   Reasoning: {classification['reasoning']}")
+            
+            # Step 3: Route to appropriate workflow
+            if classification['type'] == 'upload':
+                return await self._handle_upload_workflow(request_data, workflow_start_time)
+            elif classification['type'] == 'analytics':
+                return await self._handle_analytics_workflow(user_request, request_data, workflow_start_time)
+            else:
+                # Fallback to analytics with lower confidence
+                workflow.logger.info("⚠️  Uncertain classification, defaulting to analytics workflow")
+                return await self._handle_analytics_workflow(user_request, request_data, workflow_start_time)
+                
+        except Exception as e:
+            workflow.logger.error(f"❌ Orchestrator workflow failed: {str(e)}")
+            return self._create_error_response(
+                'orchestrator_failure', 
+                f"Unexpected error in orchestrator: {str(e)}",
+                workflow_start_time
+            )
+    
+    async def _validate_inputs(self, user_request: str, request_data: dict) -> dict:
+        """Validate input parameters"""
+        if not user_request or not isinstance(user_request, str):
+            return {'valid': False, 'error': 'Invalid or empty user request'}
+        
+        if not isinstance(request_data, dict):
+            return {'valid': False, 'error': 'Request data must be a dictionary'}
+        
+        if len(user_request.strip()) < 3:
+            return {'valid': False, 'error': 'User request too short'}
+            
+        return {'valid': True, 'error': None}
+    
+    async def _classify_request(self, user_request: str, request_data: dict) -> dict:
+        """
+        Classify the request type with confidence scoring
+        
+        Returns:
+            Dict with type ('upload' or 'analytics'), confidence score, and reasoning
+        """
+        request_lower = user_request.lower()
+        upload_score = 0.0
+        analytics_score = 0.0
+        reasoning_parts = []
+        
+        # Check for file upload indicators in request data
+        if any(key in request_data for key in ['file_bytes', 'filename']):
+            upload_score += 0.6
+            reasoning_parts.append("file data detected in request")
+            
+        if request_data.get('file_bytes'):
+            upload_score += 0.3
+            reasoning_parts.append("file_bytes present")
+            
+        # Check for upload keywords in request text
+        upload_keywords_found = [kw for kw in self.upload_indicators if kw in request_lower]
+        if upload_keywords_found:
+            upload_score += len(upload_keywords_found) * 0.1
+            reasoning_parts.append(f"upload keywords: {upload_keywords_found}")
+        
+        # Check for analytics keywords in request text
+        analytics_keywords_found = [kw for kw in self.analytics_keywords if kw in request_lower]
+        if analytics_keywords_found:
+            analytics_score += len(analytics_keywords_found) * 0.05
+            reasoning_parts.append(f"analytics keywords: {analytics_keywords_found[:5]}")
+        
+        # Boost analytics score for question patterns
+        question_patterns = ['what', 'how', 'where', 'when', 'why', 'which', '?']
+        if any(pattern in request_lower for pattern in question_patterns):
+            analytics_score += 0.2
+            reasoning_parts.append("question pattern detected")
+        
+        # Determine classification
+        if upload_score > analytics_score and upload_score > 0.4:
+            return {
+                'type': 'upload',
+                'confidence': min(upload_score, 1.0),
+                'reasoning': '; '.join(reasoning_parts) or 'default classification'
+            }
+        else:
+            return {
+                'type': 'analytics',
+                'confidence': min(max(analytics_score, 0.3), 1.0),  # Min confidence for analytics
+                'reasoning': '; '.join(reasoning_parts) or 'default analytics classification'
+            }
+    
+    async def _handle_upload_workflow(self, request_data: dict, start_time) -> dict:
+        """Handle file upload workflow execution"""
+        workflow.logger.info("📤 Routing to MCPUploadWorkflow")
+        
+        try:
+            # Validate upload-specific requirements
+            if not request_data.get('file_bytes'):
+                return self._create_error_response(
+                    'upload_validation_failed',
+                    'No file_bytes found in request data',
+                    start_time
+                )
+            
+            # Import and execute upload workflow
+            from workflows.mcp_analytics_workflow import MCPUploadWorkflow
+            
+            result = await workflow.execute_child_workflow(
+                MCPUploadWorkflow.run,
+                args=(request_data,),
+                id=f"mcp-upload-{workflow.info().workflow_id}"
+            )
+            
+            workflow.logger.info("✅ MCPUploadWorkflow completed successfully")
+            
+            return self._create_success_response(
+                'mcp_upload',
+                result,
+                start_time,
+                {'file_size': len(request_data.get('file_bytes', ''))}
+            )
+            
+        except Exception as e:
+            workflow.logger.error(f"❌ MCPUploadWorkflow failed: {str(e)}")
+            return self._create_error_response(
+                'upload_workflow_failed',
+                f"Upload workflow execution failed: {str(e)}",
+                start_time
+            )
+    
+    async def _handle_analytics_workflow(self, user_request: str, request_data: dict, start_time) -> dict:
+        """Handle analytics query workflow execution"""
+        workflow.logger.info("📊 Routing to MCPAnalyticsWorkflow")
+        
+        try:
+            # Extract query from request data or use raw request
+            user_query = request_data.get('data', request_data.get('query', user_request))
+            
+            if not user_query or not isinstance(user_query, str):
+                user_query = user_request
+            
+            workflow.logger.info(f"   Analytics Query: {user_query[:100]}...")
+            
+            # Import and execute analytics workflow
+            from workflows.mcp_analytics_workflow import MCPAnalyticsWorkflow
+            
+            result = await workflow.execute_child_workflow(
+                MCPAnalyticsWorkflow.run,
+                args=(user_query,),
+                id=f"mcp-analytics-{workflow.info().workflow_id}"
+            )
+            
+            workflow.logger.info("✅ MCPAnalyticsWorkflow completed successfully")
+            
+            return self._create_success_response(
+                'mcp_analytics',
+                result,
+                start_time,
+                {'query_length': len(user_query)}
+            )
+            
+        except Exception as e:
+            workflow.logger.error(f"❌ MCPAnalyticsWorkflow failed: {str(e)}")
+            return self._create_error_response(
+                'analytics_workflow_failed',
+                f"Analytics workflow execution failed: {str(e)}",
+                start_time
+            )
+    
+    def _create_success_response(self, workflow_type: str, result: dict, start_time, metrics: dict = None) -> dict:
+        """Create standardized success response"""
+        execution_time = (workflow.now() - start_time).total_seconds()
+        
+        response = {
+            'success': True,
+            'selected_workflow': workflow_type,
+            'result': result,
+            'execution_info': {
+                'workflow_id': workflow.info().workflow_id,
+                'execution_time_seconds': execution_time,
+                'start_time': start_time.isoformat(),
+                'end_time': workflow.now().isoformat()
+            }
+        }
+        
+        if metrics:
+            response['execution_info']['metrics'] = metrics
+            
+        return response
+    
+    def _create_error_response(self, error_type: str, error_message: str, start_time, details: dict = None) -> dict:
+        """Create standardized error response"""
+        execution_time = (workflow.now() - start_time).total_seconds()
+        
+        response = {
+            'success': False,
+            'error_type': error_type,
+            'error_message': error_message,
+            'execution_info': {
+                'workflow_id': workflow.info().workflow_id,
+                'execution_time_seconds': execution_time,
+                'start_time': start_time.isoformat(),
+                'end_time': workflow.now().isoformat()
+            }
+        }
+        
+        if details:
+            response['error_details'] = details
+            
+        return response

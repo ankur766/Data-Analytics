@@ -1,0 +1,156 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+share/python-wheels/
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+nosetests.xml
+coverage.xml
+*,cover
+hypothesis/
+.hypothesis/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# virtualenv
+venv/
+env/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+
+# VS Code
+.vscode/
+
+# IDEs
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Logs and databases
+*.log
+*.sql
+*.sqlite
+*.db
+
+# dotenv
+.env
+.env.*
+
+# Python bytecode
+*.pyc
+
+# Temporary files
+*.swp
+*.swo
+*.tmp
+
+# Build artifacts
+dist/
+*.egg-info/
+
+# Streamlit and MCP artifacts
+.streamlit/
+*.streamlit
+*.cache
+
+# Data files (optional) - uncomment if you want to ignore uploaded datasets in repo
+# uploads/
+# data/
+# *.csv
+
+# Temporal workflow artifacts
+.temporal/
+temporal-data/
+workflow-cache/
+
+# MCP server artifacts
+mcp-servers/
+*.mcp
+mcp-*.log
+
+# Docker artifacts
+docker-volumes/
+.docker/
+
+# Postgres data directories
+postgres-data/
+pgdata/
+
+# Streamlit secrets and config
+secrets.toml
+.streamlit/secrets.toml
+
+# DSPy cache and config
+.dspy_cache/
+dspy_cache/
+*.dspy
+
+# API keys and environment files (already covered but being explicit)
+.env.local
+.env.development
+.env.production
+*.key
+*.pem
+
+# Groq/LLM model cache
+.groq/
+model_cache/
+llm_cache/
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Analytics output files
+analytics_output/
+query_results/
+visualizations/
+charts/
+reports/
+
+# Misc
+coverage/
+htmlcov/

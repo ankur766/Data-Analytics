@@ -1,0 +1,37 @@
+
+
+
+List all transactions that occurred in October 2024.
+
+Show the total number of transactions for each TransactionType.
+
+Find the total transaction amount per customer occupation.
+
+Display all transactions where the currency is GBP.
+
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; & '.\.venv\Scripts\Activate.ps1'; python -c "import sys; print(sys.executable)"
+
+
+Find the total sales per Sales_Rep.
+
+Get the average Total_Sales for each Product_Category.
+List all products sold with a Unit_Price greater than 1000.
+Retrieve orders handled by Alex Carter in the East region
+
+What are the top 3 selling products in the Electronics category?
+How many orders were placed in each region?
+What is the total sales made by each sales representative?
+List products with average unit price greater than 1000.
+
+Retrieve all trades executed by Falcon Brokers.
+
+Show all transactions where the sector is “Technology”.
+
+List all BUY trades from the NASDAQ exchange.
+
+Display all trades conducted in USD currency.
+
+
+
+Calculate the average PnL amount for each broker.
+Which broker has the highest total profit
